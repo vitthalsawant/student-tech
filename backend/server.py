@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,10 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
-
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,52 +19,380 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
+# Gemini API setup
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
+
 # Create the main app without a prefix
 app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Models
+class TopicSearch(BaseModel):
+    query: str
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+class TopicResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    title: str
+    description: str
+    subtopics: List[dict]
+    completed: bool = False
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class QuizResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    topic_id: str
+    questions: List[dict]
 
-# Add your routes to the router instead of directly to app
+class QuizSubmit(BaseModel):
+    topic_id: str
+    answers: List[int]
+
+class BlogCreate(BaseModel):
+    title: str
+    content: str
+    author_name: str
+    tags: List[str]
+
+class BlogResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    title: str
+    content: str
+    author_name: str
+    tags: List[str]
+    likes: int = 0
+    comments: List[dict] = []
+    created_at: str
+
+class CommentCreate(BaseModel):
+    author_name: str
+    content: str
+
+class EventCreate(BaseModel):
+    title: str
+    date: str
+    city: str
+    venue: str
+    description: str
+    registration_link: Optional[str] = None
+
+class EventResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    title: str
+    date: str
+    city: str
+    venue: str
+    description: str
+    registration_link: Optional[str] = None
+    created_at: str
+
+# Helper function to generate AI content
+async def generate_ai_content(prompt: str) -> str:
+    try:
+        chat = LlmChat(
+            api_key=GEMINI_API_KEY,
+            session_id=str(uuid.uuid4()),
+            system_message="You are a helpful educational assistant."
+        ).with_model("gemini", "gemini-2.0-flash")
+        
+        user_message = UserMessage(text=prompt)
+        response = await chat.send_message(user_message)
+        return response
+    except Exception as e:
+        logging.error(f"AI generation error: {e}")
+        return "Content generation temporarily unavailable."
+
+# Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "LearnSphere API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+@api_router.post("/topics/search")
+async def search_topics(search: TopicSearch):
+    """Search and generate topic content using AI"""
+    try:
+        # Generate topic content using AI
+        prompt = f"""Create a detailed learning topic about '{search.query}' for students and graduates.
+        
+Provide:
+1. A brief introduction (2-3 sentences)
+2. 5 key subtopics with short explanations (each 1-2 sentences)
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+Format as JSON:
+{{
+  "title": "topic name",
+  "description": "introduction",
+  "subtopics": [
+    {{"name": "subtopic1", "explanation": "explanation1"}},
+    ...
+  ]
+}}"""
+        
+        ai_response = await generate_ai_content(prompt)
+        
+        # Parse AI response (assuming it returns valid JSON)
+        import json
+        try:
+            topic_data = json.loads(ai_response)
+        except:
+            # Fallback if AI doesn't return proper JSON
+            topic_data = {
+                "title": search.query,
+                "description": ai_response[:200],
+                "subtopics": []
+            }
+        
+        topic_id = str(uuid.uuid4())
+        topic_doc = {
+            "id": topic_id,
+            "title": topic_data.get("title", search.query),
+            "description": topic_data.get("description", ""),
+            "subtopics": topic_data.get("subtopics", []),
+            "completed": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.topics.insert_one(topic_doc)
+        
+        return TopicResponse(**topic_doc)
+    except Exception as e:
+        logging.error(f"Topic search error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/topics/{topic_id}")
+async def get_topic(topic_id: str):
+    """Get topic by ID"""
+    topic = await db.topics.find_one({"id": topic_id}, {"_id": 0})
+    if not topic:
+        raise HTTPException(status_code=404, detail="Topic not found")
+    return TopicResponse(**topic)
+
+@api_router.post("/topics/{topic_id}/complete")
+async def mark_complete(topic_id: str):
+    """Mark topic as completed"""
+    result = await db.topics.update_one(
+        {"id": topic_id},
+        {"$set": {"completed": True}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Topic not found")
+    return {"message": "Topic marked as completed"}
+
+@api_router.get("/topics/{topic_id}/quiz")
+async def generate_quiz(topic_id: str):
+    """Generate quiz for a topic using AI"""
+    try:
+        topic = await db.topics.find_one({"id": topic_id}, {"_id": 0})
+        if not topic:
+            raise HTTPException(status_code=404, detail="Topic not found")
+        
+        # Check if quiz already exists
+        existing_quiz = await db.quizzes.find_one({"topic_id": topic_id}, {"_id": 0})
+        if existing_quiz:
+            return QuizResponse(**existing_quiz)
+        
+        # Generate quiz using AI
+        prompt = f"""Create a 5-question multiple choice quiz about '{topic['title']}'.
+        
+Each question should have:
+- A clear question
+- 4 options (A, B, C, D)
+- The correct answer index (0-3)
+
+Format as JSON:
+{{
+  "questions": [
+    {{
+      "question": "question text",
+      "options": ["option A", "option B", "option C", "option D"],
+      "correct_answer": 0
+    }},
+    ...
+  ]
+}}"""
+        
+        ai_response = await generate_ai_content(prompt)
+        
+        import json
+        try:
+            quiz_data = json.loads(ai_response)
+            questions = quiz_data.get("questions", [])
+        except:
+            # Fallback questions
+            questions = [{
+                "question": f"Sample question about {topic['title']}",
+                "options": ["Option A", "Option B", "Option C", "Option D"],
+                "correct_answer": 0
+            }]
+        
+        quiz_doc = {
+            "topic_id": topic_id,
+            "questions": questions,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.quizzes.insert_one(quiz_doc)
+        
+        return QuizResponse(**quiz_doc)
+    except Exception as e:
+        logging.error(f"Quiz generation error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/quiz/submit")
+async def submit_quiz(submission: QuizSubmit):
+    """Submit quiz answers and get score"""
+    try:
+        quiz = await db.quizzes.find_one({"topic_id": submission.topic_id}, {"_id": 0})
+        if not quiz:
+            raise HTTPException(status_code=404, detail="Quiz not found")
+        
+        correct = 0
+        results = []
+        for i, user_answer in enumerate(submission.answers):
+            if i < len(quiz["questions"]):
+                is_correct = user_answer == quiz["questions"][i]["correct_answer"]
+                if is_correct:
+                    correct += 1
+                results.append({
+                    "question": quiz["questions"][i]["question"],
+                    "user_answer": user_answer,
+                    "correct_answer": quiz["questions"][i]["correct_answer"],
+                    "is_correct": is_correct
+                })
+        
+        score = (correct / len(quiz["questions"])) * 100 if quiz["questions"] else 0
+        
+        # Save score
+        score_doc = {
+            "id": str(uuid.uuid4()),
+            "topic_id": submission.topic_id,
+            "score": score,
+            "correct": correct,
+            "total": len(quiz["questions"]),
+            "results": results,
+            "submitted_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.scores.insert_one(score_doc)
+        
+        return {"score": score, "correct": correct, "total": len(quiz["questions"]), "results": results}
+    except Exception as e:
+        logging.error(f"Quiz submission error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/blogs")
+async def get_blogs(skip: int = 0, limit: int = 20, tag: Optional[str] = None):
+    """Get all blogs with optional tag filter"""
+    try:
+        query = {}
+        if tag:
+            query["tags"] = tag
+        
+        blogs = await db.blogs.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+        return blogs
+    except Exception as e:
+        logging.error(f"Get blogs error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/blogs")
+async def create_blog(blog: BlogCreate):
+    """Create a new blog post"""
+    try:
+        blog_id = str(uuid.uuid4())
+        blog_doc = {
+            "id": blog_id,
+            "title": blog.title,
+            "content": blog.content,
+            "author_name": blog.author_name,
+            "tags": blog.tags,
+            "likes": 0,
+            "comments": [],
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.blogs.insert_one(blog_doc)
+        return BlogResponse(**blog_doc)
+    except Exception as e:
+        logging.error(f"Create blog error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/blogs/{blog_id}/like")
+async def like_blog(blog_id: str):
+    """Like a blog post"""
+    try:
+        result = await db.blogs.update_one(
+            {"id": blog_id},
+            {"$inc": {"likes": 1}}
+        )
+        if result.modified_count == 0:
+            raise HTTPException(status_code=404, detail="Blog not found")
+        
+        blog = await db.blogs.find_one({"id": blog_id}, {"_id": 0})
+        return {"likes": blog["likes"]}
+    except Exception as e:
+        logging.error(f"Like blog error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/blogs/{blog_id}/comment")
+async def add_comment(blog_id: str, comment: CommentCreate):
+    """Add comment to a blog post"""
+    try:
+        comment_doc = {
+            "id": str(uuid.uuid4()),
+            "author_name": comment.author_name,
+            "content": comment.content,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        result = await db.blogs.update_one(
+            {"id": blog_id},
+            {"$push": {"comments": comment_doc}}
+        )
+        if result.modified_count == 0:
+            raise HTTPException(status_code=404, detail="Blog not found")
+        
+        return comment_doc
+    except Exception as e:
+        logging.error(f"Add comment error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/events")
+async def get_events(city: Optional[str] = None):
+    """Get all events with optional city filter"""
+    try:
+        query = {}
+        if city:
+            query["city"] = {"$regex": city, "$options": "i"}
+        
+        events = await db.events.find(query, {"_id": 0}).sort("date", 1).to_list(100)
+        return events
+    except Exception as e:
+        logging.error(f"Get events error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/events")
+async def create_event(event: EventCreate):
+    """Create a new event"""
+    try:
+        event_id = str(uuid.uuid4())
+        event_doc = {
+            "id": event_id,
+            "title": event.title,
+            "date": event.date,
+            "city": event.city,
+            "venue": event.venue,
+            "description": event.description,
+            "registration_link": event.registration_link,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.events.insert_one(event_doc)
+        return EventResponse(**event_doc)
+    except Exception as e:
+        logging.error(f"Create event error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Include the router in the main app
 app.include_router(api_router)
