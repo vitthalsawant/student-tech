@@ -379,76 +379,71 @@ async def submit_quiz(submission: QuizSubmit):
 
 @api_router.get("/blogs")
 async def get_blogs(skip: int = 0, limit: int = 20, tag: Optional[str] = None):
-    """Get all blogs with optional tag filter"""
+    """Get all blogs with optional tag filter from Supabase"""
     try:
-        query = {}
-        if tag:
-            query["tags"] = tag
+        query = supabase.table("blogs").select("*").order("created_at", desc=True).range(skip, skip + limit - 1)
         
-        blogs = await db.blogs.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
-        return blogs
+        if tag:
+            query = query.contains("tags", [tag])
+        
+        response = query.execute()
+        return response.data
     except Exception as e:
         logging.error(f"Get blogs error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.post("/blogs")
 async def create_blog(blog: BlogCreate):
-    """Create a new blog post"""
+    """Create a new blog post in Supabase"""
     try:
-        blog_id = str(uuid.uuid4())
-        blog_doc = {
-            "id": blog_id,
+        blog_data = {
             "title": blog.title,
             "content": blog.content,
             "author_name": blog.author_name,
-            "tags": blog.tags,
-            "likes": 0,
-            "comments": [],
-            "created_at": datetime.now(timezone.utc).isoformat()
+            "tags": blog.tags
         }
         
-        await db.blogs.insert_one(blog_doc)
-        return BlogResponse(**blog_doc)
+        response = supabase.table("blogs").insert(blog_data).execute()
+        return response.data[0]
     except Exception as e:
         logging.error(f"Create blog error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.post("/blogs/{blog_id}/like")
 async def like_blog(blog_id: str):
-    """Like a blog post"""
+    """Like a blog post in Supabase"""
     try:
-        result = await db.blogs.update_one(
-            {"id": blog_id},
-            {"$inc": {"likes": 1}}
-        )
-        if result.modified_count == 0:
+        # Get current blog
+        blog_response = supabase.table("blogs").select("likes").eq("id", blog_id).execute()
+        
+        if not blog_response.data:
             raise HTTPException(status_code=404, detail="Blog not found")
         
-        blog = await db.blogs.find_one({"id": blog_id}, {"_id": 0})
-        return {"likes": blog["likes"]}
+        current_likes = blog_response.data[0].get("likes", 0)
+        new_likes = current_likes + 1
+        
+        # Update likes
+        response = supabase.table("blogs").update({"likes": new_likes}).eq("id", blog_id).execute()
+        
+        return {"likes": new_likes}
+    except HTTPException:
+        raise
     except Exception as e:
         logging.error(f"Like blog error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.post("/blogs/{blog_id}/comment")
 async def add_comment(blog_id: str, comment: CommentCreate):
-    """Add comment to a blog post"""
+    """Add comment to a blog post in Supabase"""
     try:
-        comment_doc = {
-            "id": str(uuid.uuid4()),
+        comment_data = {
+            "blog_id": blog_id,
             "author_name": comment.author_name,
-            "content": comment.content,
-            "created_at": datetime.now(timezone.utc).isoformat()
+            "content": comment.content
         }
         
-        result = await db.blogs.update_one(
-            {"id": blog_id},
-            {"$push": {"comments": comment_doc}}
-        )
-        if result.modified_count == 0:
-            raise HTTPException(status_code=404, detail="Blog not found")
-        
-        return comment_doc
+        response = supabase.table("blog_comments").insert(comment_data).execute()
+        return response.data[0]
     except Exception as e:
         logging.error(f"Add comment error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
