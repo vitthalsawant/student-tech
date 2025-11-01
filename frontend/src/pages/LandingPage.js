@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { BookOpen, Zap, Users, Calendar, Code2 } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import MouseFollowAnimation from "@/components/MouseFollowAnimation";
 
 export default function LandingPage() {
   return (
@@ -9,7 +10,8 @@ export default function LandingPage() {
       <Header />
       
       {/* Hero Section */}
-      <section className="pt-32 pb-20 px-6">
+      <section className="pt-32 pb-20 px-6 relative overflow-hidden">
+        <MouseFollowAnimation />
         <div className="container mx-auto text-center">
           <h1 
             data-testid="hero-title"
