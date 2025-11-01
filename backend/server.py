@@ -145,33 +145,42 @@ async def search_topics(search: TopicSearch):
     try:
         # Generate topic content using AI
         prompt = f"""Create a detailed learning topic about '{search.query}' for students and graduates.
-        
-Provide:
-1. A brief introduction (2-3 sentences)
-2. 5 key subtopics with short explanations (each 1-2 sentences)
 
-Format as JSON:
+Provide ONLY a valid JSON response with:
+1. A brief introduction (2-3 sentences)
+2. Exactly 5 key subtopics with short explanations (each 1-2 sentences)
+
+Return ONLY this JSON structure with no additional text:
 {{
   "title": "topic name",
-  "description": "introduction",
+  "description": "introduction text",
   "subtopics": [
-    {{"name": "subtopic1", "explanation": "explanation1"}},
-    ...
+    {{"name": "subtopic 1 name", "explanation": "subtopic 1 explanation"}},
+    {{"name": "subtopic 2 name", "explanation": "subtopic 2 explanation"}},
+    {{"name": "subtopic 3 name", "explanation": "subtopic 3 explanation"}},
+    {{"name": "subtopic 4 name", "explanation": "subtopic 4 explanation"}},
+    {{"name": "subtopic 5 name", "explanation": "subtopic 5 explanation"}}
   ]
 }}"""
         
         ai_response = await generate_ai_content(prompt)
         
-        # Parse AI response (assuming it returns valid JSON)
-        import json
-        try:
-            topic_data = json.loads(ai_response)
-        except:
+        # Parse AI response with improved extraction
+        topic_data = extract_json_from_response(ai_response)
+        
+        if not topic_data:
             # Fallback if AI doesn't return proper JSON
+            logging.warning(f"Failed to parse AI response as JSON: {ai_response[:100]}")
             topic_data = {
                 "title": search.query,
-                "description": ai_response[:200],
-                "subtopics": []
+                "description": f"An overview of {search.query} concepts and applications in modern technology.",
+                "subtopics": [
+                    {"name": "Fundamentals", "explanation": "Core concepts and basic principles"},
+                    {"name": "Tools & Technologies", "explanation": "Common tools and frameworks used"},
+                    {"name": "Best Practices", "explanation": "Industry standards and recommended approaches"},
+                    {"name": "Real-world Applications", "explanation": "Practical use cases and implementations"},
+                    {"name": "Advanced Topics", "explanation": "Complex concepts and emerging trends"}
+                ]
             }
         
         topic_id = str(uuid.uuid4())
@@ -179,7 +188,7 @@ Format as JSON:
             "id": topic_id,
             "title": topic_data.get("title", search.query),
             "description": topic_data.get("description", ""),
-            "subtopics": topic_data.get("subtopics", []),
+            "subtopics": topic_data.get("subtopics", [])[:5],  # Ensure max 5 subtopics
             "completed": False,
             "created_at": datetime.now(timezone.utc).isoformat()
         }
