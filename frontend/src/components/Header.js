@@ -44,6 +44,13 @@ export default function Header() {
               Blogs
             </Link>
             <Link 
+              to="/projects" 
+              data-testid="nav-projects"
+              className={`nav-link ${isActive('/projects') ? 'text-white' : ''}`}
+            >
+              Projects
+            </Link>
+            <Link 
               to="/events" 
               data-testid="nav-events"
               className={`nav-link ${isActive('/events') ? 'text-white' : ''}`}
@@ -56,6 +63,7 @@ export default function Header() {
           <div className="md:hidden flex gap-4">
             <Link to="/topics" className="text-sm text-gray-300 hover:text-white">Topics</Link>
             <Link to="/blogs" className="text-sm text-gray-300 hover:text-white">Blogs</Link>
+            <Link to="/projects" className="text-sm text-gray-300 hover:text-white">Projects</Link>
             <Link to="/events" className="text-sm text-gray-300 hover:text-white">Events</Link>
           </div>
         </div>
