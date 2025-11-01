@@ -194,13 +194,12 @@ export default function ProjectsPage() {
               <p className="text-gray-400">No projects yet. Be the first to share one!</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {projects.map((project, index) => (
                 <ProjectCard 
                   key={project.id} 
                   project={project} 
                   onLike={handleLike}
-                  onViewPreview={handleViewPreview}
                   index={index}
                 />
               ))}
@@ -209,102 +208,93 @@ export default function ProjectsPage() {
         </div>
       </section>
 
-      {/* Preview Modal */}
-      <Dialog open={showPreview} onOpenChange={setShowPreview}>
-        <DialogContent className="bg-gray-900 border-gray-800 text-white max-w-6xl h-[90vh]">
-          <DialogHeader>
-            <DialogTitle className="text-2xl" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
-              {selectedProject?.title} - Live Preview
-            </DialogTitle>
-          </DialogHeader>
-          <div className="mt-4 h-full">
-            {selectedProject?.live_preview_link ? (
-              <iframe
-                src={selectedProject.live_preview_link}
-                className="w-full h-full rounded-lg border border-gray-700"
-                title={`${selectedProject.title} preview`}
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-              />
-            ) : (
-              <div className="flex items-center justify-center h-full">
-                <p className="text-gray-400">No live preview available for this project</p>
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
       <Footer />
     </div>
   );
 }
 
-function ProjectCard({ project, onLike, onViewPreview, index }) {
+function ProjectCard({ project, onLike, index }) {
   return (
-    <div data-testid={`project-card-${index}`} className="card h-full flex flex-col">
-      <div className="flex-1">
-        <div className="flex items-start justify-between mb-3">
+    <div data-testid={`project-card-${index}`} className="card overflow-hidden">
+      {/* Live Preview Box */}
+      {project.live_preview_link && (
+        <div className="w-full h-64 bg-gray-950 border-b border-white/10 relative overflow-hidden">
+          <iframe
+            src={project.live_preview_link}
+            className="w-full h-full"
+            title={`${project.title} preview`}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+            loading="lazy"
+          />
+          <div className="absolute top-2 right-2">
+            <a
+              href={project.live_preview_link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-black/70 backdrop-blur-sm text-white px-3 py-1.5 rounded-lg text-xs flex items-center gap-1 hover:bg-black/90 transition-colors"
+            >
+              <ExternalLink className="w-3 h-3" />
+              Open
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Project Info */}
+      <div className="p-5">
+        <div className="flex items-start justify-between mb-2">
           <h3 className="text-xl font-bold flex-1" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
             {project.title}
           </h3>
-          <span className="badge text-xs">{project.project_type}</span>
+          <span className="badge text-xs ml-2">{project.project_type}</span>
         </div>
         
-        <div className="flex items-center gap-4 text-sm text-gray-400 mb-3">
+        <div className="flex items-center gap-2 text-sm text-gray-400 mb-3">
           <span>By {project.author_name}</span>
-          <span>•</span>
-          <span>{new Date(project.created_at).toLocaleDateString()}</span>
         </div>
 
-        <p className="text-gray-300 mb-4 text-sm">{project.description}</p>
+        <p className="text-gray-300 mb-3 text-sm line-clamp-2">{project.description}</p>
 
         <div className="flex flex-wrap gap-2 mb-4">
-          {project.tech_stack && project.tech_stack.map((tech, i) => (
-            <span key={i} className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs bg-purple-500/20 text-purple-300 border border-purple-500/30">
+          {project.tech_stack && project.tech_stack.slice(0, 4).map((tech, i) => (
+            <span key={i} className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs bg-purple-500/20 text-purple-300 border border-purple-500/30">
               <Code className="w-3 h-3" />
               {tech}
             </span>
           ))}
+          {project.tech_stack && project.tech_stack.length > 4 && (
+            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-gray-500/20 text-gray-300">
+              +{project.tech_stack.length - 4} more
+            </span>
+          )}
         </div>
-      </div>
 
-      <div className="space-y-3 pt-4 border-t border-white/10">
-        <div className="flex items-center gap-4">
-          <button
-            data-testid={`like-project-${index}-btn`}
-            onClick={() => onLike(project.id)}
-            className="flex items-center gap-2 text-gray-400 hover:text-red-400 transition-colors"
-          >
-            <Heart className="w-5 h-5" />
-            <span>{project.likes || 0}</span>
-          </button>
-          <div className="flex items-center gap-2 text-gray-400">
-            <Eye className="w-5 h-5" />
-            <span>{project.views || 0}</span>
+        <div className="flex items-center justify-between pt-3 border-t border-white/10">
+          <div className="flex items-center gap-4">
+            <button
+              data-testid={`like-project-${index}-btn`}
+              onClick={() => onLike(project.id)}
+              className="flex items-center gap-1 text-gray-400 hover:text-red-400 transition-colors"
+            >
+              <Heart className="w-4 h-4" />
+              <span className="text-sm">{project.likes || 0}</span>
+            </button>
+            <div className="flex items-center gap-1 text-gray-400">
+              <Eye className="w-4 h-4" />
+              <span className="text-sm">{project.views || 0}</span>
+            </div>
           </div>
-        </div>
 
-        <div className="flex gap-3">
           <a
             href={project.github_link}
             target="_blank"
             rel="noopener noreferrer"
             data-testid={`project-${index}-github-link`}
-            className="btn btn-secondary flex-1 text-sm flex items-center justify-center gap-2"
+            className="btn btn-secondary py-1.5 px-4 text-sm flex items-center gap-2"
           >
             <Github className="w-4 h-4" />
             GitHub
           </a>
-          {project.live_preview_link && (
-            <button
-              data-testid={`project-${index}-preview-btn`}
-              onClick={() => onViewPreview(project)}
-              className="btn btn-primary flex-1 text-sm flex items-center justify-center gap-2"
-            >
-              <ExternalLink className="w-4 h-4" />
-              Live Preview
-            </button>
-          )}
         </div>
       </div>
     </div>
