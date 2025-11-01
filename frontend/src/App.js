@@ -6,6 +6,7 @@ import TopicDetailPage from "@/pages/TopicDetailPage";
 import QuizPage from "@/pages/QuizPage";
 import BlogsPage from "@/pages/BlogsPage";
 import EventsPage from "@/pages/EventsPage";
+import ProjectsPage from "@/pages/ProjectsPage";
 import { Toaster } from "@/components/ui/sonner";
 
 function App() {
@@ -19,6 +20,7 @@ function App() {
           <Route path="/quiz/:id" element={<QuizPage />} />
           <Route path="/blogs" element={<BlogsPage />} />
           <Route path="/events" element={<EventsPage />} />
+          <Route path="/projects" element={<ProjectsPage />} />
         </Routes>
       </BrowserRouter>
       <Toaster />
