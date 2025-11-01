@@ -233,42 +233,93 @@ async def generate_quiz(topic_id: str):
             return QuizResponse(**existing_quiz)
         
         # Generate quiz using AI
-        prompt = f"""Create a 5-question multiple choice quiz about '{topic['title']}'.
-        
-Each question should have:
-- A clear question
-- 4 options (A, B, C, D)
-- The correct answer index (0-3)
+        prompt = f"""Create EXACTLY 5 multiple choice questions about '{topic['title']}'.
 
-Format as JSON:
+Return ONLY a valid JSON response with no additional text:
 {{
   "questions": [
     {{
-      "question": "question text",
+      "question": "First question text",
       "options": ["option A", "option B", "option C", "option D"],
       "correct_answer": 0
     }},
-    ...
+    {{
+      "question": "Second question text",
+      "options": ["option A", "option B", "option C", "option D"],
+      "correct_answer": 1
+    }},
+    {{
+      "question": "Third question text",
+      "options": ["option A", "option B", "option C", "option D"],
+      "correct_answer": 2
+    }},
+    {{
+      "question": "Fourth question text",
+      "options": ["option A", "option B", "option C", "option D"],
+      "correct_answer": 0
+    }},
+    {{
+      "question": "Fifth question text",
+      "options": ["option A", "option B", "option C", "option D"],
+      "correct_answer": 3
+    }}
   ]
-}}"""
+}}
+
+Each question must have:
+- A clear, specific question about {topic['title']}
+- Exactly 4 options
+- The correct_answer as an index from 0-3"""
         
         ai_response = await generate_ai_content(prompt)
         
-        import json
-        try:
-            quiz_data = json.loads(ai_response)
-            questions = quiz_data.get("questions", [])
-        except:
-            # Fallback questions
-            questions = [{
-                "question": f"Sample question about {topic['title']}",
+        # Parse AI response with improved extraction
+        quiz_data = extract_json_from_response(ai_response)
+        
+        if quiz_data and "questions" in quiz_data:
+            questions = quiz_data["questions"][:5]  # Ensure max 5 questions
+        else:
+            # Fallback questions if parsing fails
+            logging.warning(f"Failed to parse quiz AI response: {ai_response[:100]}")
+            questions = [
+                {
+                    "question": f"What is a key concept in {topic['title']}?",
+                    "options": ["Concept A", "Concept B", "Concept C", "Concept D"],
+                    "correct_answer": 0
+                },
+                {
+                    "question": f"Which tool is commonly used with {topic['title']}?",
+                    "options": ["Tool A", "Tool B", "Tool C", "Tool D"],
+                    "correct_answer": 1
+                },
+                {
+                    "question": f"What is a best practice in {topic['title']}?",
+                    "options": ["Practice A", "Practice B", "Practice C", "Practice D"],
+                    "correct_answer": 2
+                },
+                {
+                    "question": f"How is {topic['title']} applied in real projects?",
+                    "options": ["Application A", "Application B", "Application C", "Application D"],
+                    "correct_answer": 0
+                },
+                {
+                    "question": f"What is an advanced topic in {topic['title']}?",
+                    "options": ["Advanced A", "Advanced B", "Advanced C", "Advanced D"],
+                    "correct_answer": 3
+                }
+            ]
+        
+        # Ensure exactly 5 questions
+        while len(questions) < 5:
+            questions.append({
+                "question": f"Additional question about {topic['title']}",
                 "options": ["Option A", "Option B", "Option C", "Option D"],
                 "correct_answer": 0
-            }]
+            })
         
         quiz_doc = {
             "topic_id": topic_id,
-            "questions": questions,
+            "questions": questions[:5],
             "created_at": datetime.now(timezone.utc).isoformat()
         }
         
