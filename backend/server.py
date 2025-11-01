@@ -505,6 +505,104 @@ async def create_event(event: EventCreate):
         logging.error(f"Create event error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@api_router.get("/projects")
+async def get_projects(skip: int = 0, limit: int = 20, tech: Optional[str] = None):
+    """Get all projects with optional tech stack filter from Supabase"""
+    try:
+        query = supabase.table("projects").select("*").order("created_at", desc=True).range(skip, skip + limit - 1)
+        
+        if tech:
+            query = query.contains("tech_stack", [tech])
+        
+        response = query.execute()
+        return response.data
+    except Exception as e:
+        logging.error(f"Get projects error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/projects/{project_id}")
+async def get_project(project_id: str):
+    """Get project by ID and increment views"""
+    try:
+        # Get project
+        project_response = supabase.table("projects").select("*").eq("id", project_id).execute()
+        
+        if not project_response.data:
+            raise HTTPException(status_code=404, detail="Project not found")
+        
+        project = project_response.data[0]
+        
+        # Increment views
+        current_views = project.get("views", 0)
+        supabase.table("projects").update({"views": current_views + 1}).eq("id", project_id).execute()
+        
+        project["views"] = current_views + 1
+        return project
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Get project error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/projects")
+async def create_project(project: ProjectCreate):
+    """Create a new project in Supabase"""
+    try:
+        project_data = {
+            "title": project.title,
+            "description": project.description,
+            "github_link": project.github_link,
+            "live_preview_link": project.live_preview_link,
+            "tech_stack": project.tech_stack,
+            "author_name": project.author_name,
+            "project_type": project.project_type
+        }
+        
+        response = supabase.table("projects").insert(project_data).execute()
+        return response.data[0]
+    except Exception as e:
+        logging.error(f"Create project error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/projects/{project_id}/like")
+async def like_project(project_id: str):
+    """Like a project in Supabase"""
+    try:
+        # Get current project
+        project_response = supabase.table("projects").select("likes").eq("id", project_id).execute()
+        
+        if not project_response.data:
+            raise HTTPException(status_code=404, detail="Project not found")
+        
+        current_likes = project_response.data[0].get("likes", 0)
+        new_likes = current_likes + 1
+        
+        # Update likes
+        response = supabase.table("projects").update({"likes": new_likes}).eq("id", project_id).execute()
+        
+        return {"likes": new_likes}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Like project error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/projects/{project_id}/comment")
+async def add_project_comment(project_id: str, comment: CommentCreate):
+    """Add comment to a project in Supabase"""
+    try:
+        comment_data = {
+            "project_id": project_id,
+            "author_name": comment.author_name,
+            "content": comment.content
+        }
+        
+        response = supabase.table("project_comments").insert(comment_data).execute()
+        return response.data[0]
+    except Exception as e:
+        logging.error(f"Add project comment error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 # Include the router in the main app
 app.include_router(api_router)
 
