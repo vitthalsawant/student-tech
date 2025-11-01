@@ -113,7 +113,7 @@ def extract_json_from_response(response: str):
     # Try direct JSON parse first
     try:
         return json.loads(response)
-    except:
+    except Exception:
         pass
     
     # Try to extract JSON from markdown code blocks
@@ -121,7 +121,7 @@ def extract_json_from_response(response: str):
     if json_match:
         try:
             return json.loads(json_match.group(1))
-        except:
+        except Exception:
             pass
     
     # Try to find JSON object in the text
@@ -129,7 +129,7 @@ def extract_json_from_response(response: str):
     if json_match:
         try:
             return json.loads(json_match.group(0))
-        except:
+        except Exception:
             pass
     
     return None
