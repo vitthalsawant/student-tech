@@ -450,36 +450,34 @@ async def add_comment(blog_id: str, comment: CommentCreate):
 
 @api_router.get("/events")
 async def get_events(city: Optional[str] = None):
-    """Get all events with optional city filter"""
+    """Get all events with optional city filter from Supabase"""
     try:
-        query = {}
-        if city:
-            query["city"] = {"$regex": city, "$options": "i"}
+        query = supabase.table("events").select("*").order("date", desc=False)
         
-        events = await db.events.find(query, {"_id": 0}).sort("date", 1).to_list(100)
-        return events
+        if city:
+            query = query.ilike("city", f"%{city}%")
+        
+        response = query.execute()
+        return response.data
     except Exception as e:
         logging.error(f"Get events error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.post("/events")
 async def create_event(event: EventCreate):
-    """Create a new event"""
+    """Create a new event in Supabase"""
     try:
-        event_id = str(uuid.uuid4())
-        event_doc = {
-            "id": event_id,
+        event_data = {
             "title": event.title,
             "date": event.date,
             "city": event.city,
             "venue": event.venue,
             "description": event.description,
-            "registration_link": event.registration_link,
-            "created_at": datetime.now(timezone.utc).isoformat()
+            "registration_link": event.registration_link
         }
         
-        await db.events.insert_one(event_doc)
-        return EventResponse(**event_doc)
+        response = supabase.table("events").insert(event_data).execute()
+        return response.data[0]
     except Exception as e:
         logging.error(f"Create event error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
