@@ -50,7 +50,7 @@ export default function LandingPage() {
           >
             Everything You Need to Learn
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
             <FeatureCard
               icon={<BookOpen className="w-10 h-10 text-blue-400" />}
               title="Topic Explorer"
@@ -67,7 +67,12 @@ export default function LandingPage() {
               description="Share knowledge, read tutorials, and engage with fellow learners."
             />
             <FeatureCard
-              icon={<Calendar className="w-10 h-10 text-purple-400" />}
+              icon={<Code2 className="w-10 h-10 text-purple-400" />}
+              title="Open Source Projects"
+              description="Showcase your projects with live previews and discover amazing work from others."
+            />
+            <FeatureCard
+              icon={<Calendar className="w-10 h-10 text-blue-400" />}
               title="Tech Events"
               description="Discover hackathons, meetups, and webinars happening in your city."
             />
