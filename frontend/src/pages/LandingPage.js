@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BookOpen, Zap, Users, Calendar } from "lucide-react";
+import { BookOpen, Zap, Users, Calendar, Code2 } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 
