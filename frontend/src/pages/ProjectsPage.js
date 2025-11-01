@@ -78,26 +78,14 @@ export default function ProjectsPage() {
     }
   };
 
-  const handleViewPreview = async (project) => {
-    setSelectedProject(project);
-    setShowPreview(true);
-    
-    // Increment view count
-    try {
-      await axios.get(`${API}/projects/${project.id}`);
-    } catch (error) {
-      console.error("View tracking error:", error);
-    }
-  };
-
   return (
     <div className="min-h-screen">
       <Header />
       
       <section className="pt-32 pb-20 px-6">
-        <div className="container mx-auto max-w-6xl">
+        <div className="container mx-auto max-w-7xl">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-12 gap-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
             <div>
               <h1 
                 className="text-4xl sm:text-5xl font-bold mb-2"
@@ -105,8 +93,8 @@ export default function ProjectsPage() {
               >
                 Open Source Projects
               </h1>
-              <p className="text-base sm:text-lg text-gray-300">
-                Showcase your work and discover amazing projects from the community
+              <p className="text-base text-gray-300">
+                Showcase your work and discover amazing projects
               </p>
             </div>
             <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
