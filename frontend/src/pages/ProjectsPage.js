@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Github, ExternalLink, Heart, MessageCircle, Plus, Eye, Code } from "lucide-react";
+import { Github, ExternalLink, Heart, Plus, Eye, Code } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
 import Header from "@/components/Header";
@@ -13,8 +13,6 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
-  const [selectedProject, setSelectedProject] = useState(null);
-  const [showPreview, setShowPreview] = useState(false);
   const [newProject, setNewProject] = useState({
     title: "",
     description: "",
