@@ -12,7 +12,7 @@ export default function LandingPage() {
       {/* Hero Section */}
       <section className="pt-32 pb-20 px-6 relative overflow-hidden">
         <MouseFollowAnimation />
-        <div className="container mx-auto text-center">
+        <div className="container mx-auto text-center relative z-10">
           <h1 
             data-testid="hero-title"
             className="text-5xl sm:text-6xl lg:text-7xl font-bold mb-6 bg-gradient-to-r from-blue-400 via-purple-400 to-blue-500 bg-clip-text text-transparent"
