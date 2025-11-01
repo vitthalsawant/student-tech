@@ -95,6 +95,29 @@ class EventResponse(BaseModel):
     registration_link: Optional[str] = None
     created_at: str
 
+class ProjectCreate(BaseModel):
+    title: str
+    description: str
+    github_link: str
+    live_preview_link: Optional[str] = None
+    tech_stack: List[str]
+    author_name: str
+    project_type: str = "web"
+
+class ProjectResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    title: str
+    description: str
+    github_link: str
+    live_preview_link: Optional[str] = None
+    tech_stack: List[str]
+    author_name: str
+    project_type: str
+    likes: int = 0
+    views: int = 0
+    created_at: str
+
 # Helper function to generate AI content
 async def generate_ai_content(prompt: str) -> str:
     try:
