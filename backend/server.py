@@ -95,7 +95,7 @@ async def generate_ai_content(prompt: str) -> str:
         chat = LlmChat(
             api_key=GEMINI_API_KEY,
             session_id=str(uuid.uuid4()),
-            system_message="You are a helpful educational assistant."
+            system_message="You are a helpful educational assistant. Always respond with valid JSON when JSON format is requested."
         ).with_model("gemini", "gemini-2.0-flash")
         
         user_message = UserMessage(text=prompt)
@@ -104,6 +104,35 @@ async def generate_ai_content(prompt: str) -> str:
     except Exception as e:
         logging.error(f"AI generation error: {e}")
         return "Content generation temporarily unavailable."
+
+# Helper function to extract JSON from AI response
+def extract_json_from_response(response: str):
+    import json
+    import re
+    
+    # Try direct JSON parse first
+    try:
+        return json.loads(response)
+    except:
+        pass
+    
+    # Try to extract JSON from markdown code blocks
+    json_match = re.search(r'```(?:json)?\s*(\{.*?\})\s*```', response, re.DOTALL)
+    if json_match:
+        try:
+            return json.loads(json_match.group(1))
+        except:
+            pass
+    
+    # Try to find JSON object in the text
+    json_match = re.search(r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}', response, re.DOTALL)
+    if json_match:
+        try:
+            return json.loads(json_match.group(0))
+        except:
+            pass
+    
+    return None
 
 # Routes
 @api_router.get("/")
